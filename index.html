@@ -80,6 +80,19 @@
     .sent{font:400 34px/1 var(--disp);color:#F2F2F2;min-width:1.2em;text-align:right}
     .sent.flash{animation:flash .6s ease-out}
     @keyframes flash{from{color:var(--led);text-shadow:0 0 16px rgba(255,59,47,.7)}to{color:#F2F2F2;text-shadow:none}}
+    /* 초음파 거리 (마이크로비트가 보내 줄 때만 보임) */
+    .sonar{margin:12px 2px 0;padding:12px 2px 0;border-top:1px solid #303237;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px}
+    .sonar[hidden]{display:none}
+    .sonar .lbl{font:700 13px/1.3 var(--font);color:#9A9DA2}
+    .sonar .lbl b{display:block;font:400 30px/1 var(--disp);color:#F2F2F2;margin-top:2px}
+    .sonar .lbl b small{font:700 13px var(--font);color:#9A9DA2;margin-left:3px}
+    .sonar .bar{position:relative;height:14px;border-radius:7px;background:#2A2C30;overflow:hidden}
+    .sonar .bar i{position:absolute;inset:0 auto 0 0;width:0;border-radius:7px;background:linear-gradient(90deg,var(--red),var(--wait) 35%,var(--go) 70%);transition:width .2s}
+    .sonar .bar::after{content:"";position:absolute;top:0;bottom:0;left:var(--stopAt,12.5%);width:2px;background:#fff;opacity:.7}
+    .sonar .auto{font:800 12.5px/1 var(--font);padding:7px 10px;border-radius:9px;background:#2A2C30;color:#9A9DA2;white-space:nowrap}
+    .sonar .auto.on{background:var(--go);color:#062b14}
+    .sonar.near .lbl b{color:var(--led)}
+    .sonar.near .bar{box-shadow:0 0 0 2px var(--led)}
     /* 금색 단자 = 연결 상태 표시줄 */
     .edge{display:grid;grid-template-columns:3fr 1fr 3fr 1fr 3fr 1fr 2fr 1fr 2fr;gap:3px;margin:14px -18px 0;padding:0 18px;height:30px;align-items:end}
     .edge i{display:block;height:100%;background:linear-gradient(180deg,var(--gold-hi),var(--gold));border-radius:3px 3px 0 0;position:relative}
@@ -202,6 +215,11 @@
         <div id="status">마이크로비트를 연결하세요</div>
         <div id="sent" class="sent" aria-live="polite" aria-label="보낸 명령">–</div>
       </div>
+      <div class="sonar" id="sonar" hidden aria-live="polite">
+        <div class="lbl">앞 장애물<b id="sonarCm">–<small>cm</small></b></div>
+        <div class="bar" aria-hidden="true"><i id="sonarBar"></i></div>
+        <span class="auto" id="sonarAuto">자동 정지 꺼짐</span>
+      </div>
       <div class="edge" aria-hidden="true"><i><b>0</b></i><i></i><i><b>1</b></i><i></i><i><b>2</b></i><i></i><i><b>3V</b></i><i></i><i><b>GND</b></i></div>
     </section>
 
@@ -249,6 +267,9 @@
   <script>
     const UART_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
     const UART_RX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 브라우저 → 마이크로비트 (쓰기)
+    const UART_TX_CHAR_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 마이크로비트 → 브라우저 (받기: 초음파 거리)
+    const SONAR_MAX_CM = 40;     // 막대가 꽉 차는 거리
+    const SONAR_STOP_CM = 5;     // 마이크로비트 코드의 멈춤 거리와 같게
 
     // ── 안정성 튜닝 값 (원본 그대로) ──
     const SEND_INTERVAL_MS = 80;
@@ -262,7 +283,7 @@
 
     /* ── 키 설명: 교안 코드 기준 ── */
     const CAPS = {
-      rc:   {w:'전진', a:'좌회전', d:'우회전', s:'후진', x:'정지', 1:'서보 +20°', 2:'서보 −20°', 3:'라인 따라가기'},
+      rc:   {w:'전진', a:'좌회전', d:'우회전', s:'후진', x:'정지', 1:'서보 +20°', 2:'서보 −20°', 3:'라인 따라가기', 4:'초음파 정지 켜기·끄기'},
       dog:  {w:'전진', a:'좌회전', d:'우회전', s:'후진', x:'기본 자세', 1:'빠르게', 2:'느리게', 3:'장애물 넘기', 4:'보폭 넓게', 5:'보폭 좁게', 6:'낮은 걸음'},
       basic:{w:'W', a:'A', d:'D', s:'S', x:'정지'}
     };
@@ -448,6 +469,7 @@
       if (!server.connected) throw new Error('설정 중에 연결이 끊어졌습니다.');
       txChar = ch;
       useAckedWrite = (ch.properties.write === true);
+      await listenFromMicrobit(svc);   // [추가] 초음파 거리 받기 (실패해도 조종은 그대로)
       linkId++;
       isConnected = true;
       sendQueue = [];
@@ -475,6 +497,43 @@
         }
       }
       throw lastErr;
+    }
+
+    /* ── [추가] 마이크로비트가 보내는 줄 받기: "D:12" = 거리 12cm, "S:1"/"S:0" = 자동 정지 켜짐/꺼짐 ── */
+    let rxChar = null, rxBuf = '';
+    const decoder = new TextDecoder();
+    const sonarEl = document.getElementById('sonar'), sonarCm = document.getElementById('sonarCm'), sonarBar = document.getElementById('sonarBar'), sonarAuto = document.getElementById('sonarAuto');
+    sonarEl.style.setProperty('--stopAt', (SONAR_STOP_CM / SONAR_MAX_CM * 100) + '%');
+    function onRx(e){
+      rxBuf += decoder.decode(e.target.value);
+      let i;
+      while ((i = rxBuf.search(/[\r\n]/)) >= 0){
+        const line = rxBuf.slice(0, i).trim(); rxBuf = rxBuf.slice(i + 1);
+        if (line) handleLine(line);
+      }
+      if (rxBuf.length > 64) rxBuf = '';
+    }
+    function handleLine(line){
+      const m = line.match(/^([DS]):(-?\d+)/i); if (!m) return;
+      const v = parseInt(m[2], 10);
+      sonarEl.hidden = false;
+      if (m[1].toUpperCase() === 'D'){
+        if (v <= 0){ sonarCm.innerHTML = '–<small>cm</small>'; sonarBar.style.width = '100%'; sonarEl.classList.remove('near'); return; }
+        sonarCm.innerHTML = v + '<small>cm</small>';
+        sonarBar.style.width = Math.min(100, v / SONAR_MAX_CM * 100) + '%';
+        sonarEl.classList.toggle('near', v <= SONAR_STOP_CM);
+      } else {
+        sonarAuto.classList.toggle('on', v === 1);
+        sonarAuto.textContent = v === 1 ? '자동 정지 켜짐' : '자동 정지 꺼짐';
+      }
+    }
+    async function listenFromMicrobit(svc){
+      try {
+        if (rxChar) { try { rxChar.removeEventListener('characteristicvaluechanged', onRx); } catch (_) {} }
+        rxChar = await svc.getCharacteristic(UART_TX_CHAR_UUID);
+        await rxChar.startNotifications();
+        rxChar.addEventListener('characteristicvaluechanged', onRx);
+      } catch (_) { rxChar = null; }   // 받기를 못 해도 보내기(조종)는 그대로
     }
 
     function markDisconnected(){
