@@ -3,249 +3,248 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#E4E6E2" />
-  <title>마이크로비트 웹블루투스 컨트롤러 v13</title>
+  <meta name="theme-color" content="#F6C400" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>micro:bit 컨트롤러</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/black-han-sans@5/index.css">
   <style>
     /* 원본: CodePen "마빗 블루투스 통신 컨트롤 버전 13" (개발: 상암고 교사 성원경 & Claude Fable 5)
-       이 파일은 같은 코드를 CodePen 틀(iframe) 없이 단독 페이지로 열기 위한 사본입니다.
-       바뀐 점: ① iframe 안에서 열렸을 때 경고 ② 기기 선택 창이 10초 넘게 안 뜨면 안내 ③ 아이폰 안내 문구 */
-    :root {
-      --page:#E4E6E2; --shell:#F7F7F4; --shell-line:#D3D7D1; --well:#E9EAE6; --ink:#1D2227; --muted:#66707A; --faint:#A3AAAF;
-      --screen:#161B20; --screen-line:#2A3239; --led-off:#262D34; --led:#FF4130; --stop:#DA3A26; --go:#2BB36A; --wait:#E9A529;
-      --key-edge:#C9CEC8; --key-skirt:#BFC5BE;
-      --font:"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+       통신 코드는 원본 그대로, 디자인만 새로 입혔어요.
+       콘셉트: 키트 속 노란 Wukong 보드 몸체 + 마이크로비트 화면 + 레고 브릭 키 */
+    :root{
+      --body:#F6C400;      /* Wukong·Technic 노랑 */
+      --body-hi:#FFD93A;
+      --body-lo:#D9A900;
+      --body-edge:#B88F00;
+      --plate:#1A1B1E;     /* 마이크로비트 검정 기판 */
+      --plate-lo:#0F1012;
+      --gold:#C9A34A;      /* 마이크로비트 금색 단자 */
+      --gold-hi:#E8C877;
+      --brick:#9EA4A9;     /* 회색 테크닉 브릭 */
+      --brick-hi:#C3C8CC;
+      --brick-lo:#6F767C;
+      --ink:#24221C;
+      --red:#D9281E;
+      --led:#FF3B2F;
+      --go:#35C46B;
+      --wait:#FFA51E;
+      --disp:"Black Han Sans", "Pretendard Variable", sans-serif;
+      --font:"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
     }
-    * { box-sizing: border-box; }
-    html { color-scheme: light; -webkit-text-size-adjust: 100%; }
-    body { margin:0; min-height:100vh; font-family:var(--font); font-size:15px; line-height:1.5; color:var(--ink); background:var(--page); -webkit-font-smoothing:antialiased; word-break:keep-all; overflow-x:hidden; }
-    ::selection { background:#FFD9D3; }
-    :focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
-    .page { max-width:440px; margin:0 auto; padding:max(28px, env(safe-area-inset-top)) 16px 0; display:grid; gap:20px; }
-    .masthead { padding:0 6px; }
-    .title-row { display:flex; align-items:center; gap:10px; }
-    h1 { margin:0; font-size:26px; font-weight:800; letter-spacing:-0.03em; line-height:1.15; }
-    .version { font-size:12px; font-weight:700; line-height:1; padding:4px 7px 3px; border:1.5px solid var(--ink); border-radius:6px; }
-    .access { margin:7px 0 0; font-size:14px; color:var(--muted); }
-    .access strong { color:var(--ink); font-weight:700; }
-    .warnbox { margin:10px 0 0; padding:10px 12px; border-radius:12px; background:#FFF1D6; border:1px solid #E9C47A; font-size:13.5px; line-height:1.5; }
-    .remote { background:var(--shell); border:1px solid var(--shell-line); border-radius:34px; padding:14px 14px 22px;
-      box-shadow:inset 0 1px 0 #FFFFFF, 0 2px 6px rgba(29,34,39,.06), 0 22px 44px -22px rgba(29,34,39,.38); }
-    .screen { background:var(--screen); border-radius:22px; padding:20px 20px 14px; color:#F4F6F7; box-shadow:inset 0 0 0 1px #0E1216, inset 0 3px 12px rgba(0,0,0,.45); }
-    .screen-top { display:flex; align-items:center; gap:24px; }
-    .matrix { display:grid; grid-template-columns:repeat(5,16px); grid-template-rows:repeat(5,16px); gap:9px; flex-shrink:0; }
-    .matrix span { border-radius:3px; background:var(--led-off); transition:background .12s ease, box-shadow .12s ease; }
-    .matrix span.on { background:var(--led); box-shadow:0 0 6px 1px rgba(255,65,48,.7), 0 0 16px rgba(255,65,48,.3); }
-    .readout { min-width:0; flex:1; }
-    .readout-label { font-size:12.5px; color:#8D98A2; margin-bottom:8px; }
-    .line { font-size:46px; font-weight:800; line-height:1; letter-spacing:-0.02em; color:#F4F6F7; font-variant-numeric:tabular-nums; word-break:break-all; }
-    .line.sent-active { animation:sent-flash .7s ease-out; }
-    @keyframes sent-flash { from { color:var(--led); text-shadow:0 0 18px rgba(255,65,48,.55); } to { color:#F4F6F7; text-shadow:none; } }
-    .status-row { display:flex; align-items:flex-start; gap:10px; margin-top:18px; padding-top:12px; border-top:1px solid var(--screen-line); }
-    .status-dot { width:8px; height:8px; margin-top:6.5px; border-radius:50%; background:#4A535B; flex-shrink:0; transition:background .3s ease, box-shadow .3s ease; }
-    body[data-link="connected"] .status-dot { background:var(--go); box-shadow:0 0 8px rgba(43,179,106,.85); }
-    body[data-link="reconnecting"] .status-dot { background:var(--wait); box-shadow:0 0 8px rgba(233,165,41,.7); animation:led-blink 1s steps(2,start) infinite; }
-    @keyframes led-blink { to { opacity:.25; } }
-    #status { font-size:14px; line-height:1.5; color:#B6BFC6; }
-    body[data-link="connected"] #status { color:#F4F6F7; }
-    .link-switch { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:14px; padding:5px; background:var(--well); border-radius:19px; box-shadow:inset 0 1px 2px rgba(29,34,39,.12); }
-    .link-switch button { height:48px; border:0; border-radius:14px; font:700 15.5px/1 var(--font); color:var(--faint); background:transparent; cursor:pointer; transition:background .15s ease, color .15s ease, transform .06s ease; }
-    .link-switch button:disabled { cursor:default; }
-    #connectButton:not(:disabled) { color:#FFFFFF; background:var(--ink); box-shadow:0 2px 0 #000000, 0 4px 10px -4px rgba(29,34,39,.6); }
-    #disconnectButton:not(:disabled) { color:var(--ink); background:#FFFFFF; box-shadow:0 1px 0 var(--key-skirt), 0 2px 6px -2px rgba(29,34,39,.2); }
-    .link-switch button:active:not(:disabled) { transform:translateY(1px); }
-    .pads { display:grid; gap:26px; margin-top:24px; }
-    .pad button { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:0;
-      border:1px solid var(--key-edge); border-radius:16px; background:linear-gradient(180deg,#FFFFFF 0%,#F3F4F1 100%); color:var(--ink);
-      box-shadow:inset 0 1px 0 #FFFFFF, 0 3px 0 var(--key-skirt), 0 5px 10px -3px rgba(29,34,39,.2);
-      font:700 22px/1 var(--font); font-variant-numeric:tabular-nums; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
-      user-select:none; -webkit-user-select:none; transition:transform .06s ease, box-shadow .06s ease, background .1s ease; }
-    .pad button:active:not(:disabled), .pad button.active { transform:translateY(3px); background:linear-gradient(180deg,#EFF0ED 0%,#E7E8E4 100%);
-      box-shadow:inset 0 1px 0 #FFFFFF, 0 0 0 var(--key-skirt), 0 1px 3px rgba(29,34,39,.16); }
-    .pad button:disabled { color:#B8BEC3; background:#F1F2EF; box-shadow:inset 0 1px 0 #FFFFFF, 0 1px 0 #D6DAD4; cursor:default; }
-    .pad svg { width:24px; height:24px; display:block; }
-    .kc { font-size:11.5px; font-weight:700; color:var(--muted); letter-spacing:0; }
-    .pad button:disabled .kc { color:#C3C8CC; }
-    .pad.dir { position:relative; display:grid; grid-template-columns:repeat(3,76px); grid-template-rows:repeat(3,76px); gap:6px; justify-content:center;
-      grid-template-areas:".  w  ." "a  x  d" ".  s  ."; }
-    .pad.dir::before, .pad.dir::after { content:""; position:absolute; z-index:0; background:var(--well); border-radius:24px; box-shadow:inset 0 1px 2px rgba(29,34,39,.1); }
-    .pad.dir::before { top:-7px; bottom:-7px; left:50%; width:90px; transform:translateX(-50%); }
-    .pad.dir::after { left:calc(50% - 127px); right:calc(50% - 127px); top:50%; height:90px; transform:translateY(-50%); }
-    .k-w { grid-area:w; } .k-a { grid-area:a; } .k-x { grid-area:x; } .k-d { grid-area:d; } .k-s { grid-area:s; }
-    .k-a svg { transform:rotate(-90deg); } .k-d svg { transform:rotate(90deg); } .k-s svg { transform:rotate(180deg); }
-    .pad.dir .stop { border-radius:50%; color:#FFFFFF; border-color:#A8291A; background:radial-gradient(circle at 50% 32%, #EE4D37 0%, var(--stop) 55%, #C3301D 100%);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 #8F2215, 0 7px 14px -5px rgba(201,50,31,.6); }
-    .pad.dir .stop .kc { color:rgba(255,255,255,.82); }
-    .pad.dir .stop:active:not(:disabled), .pad.dir .stop.active { background:radial-gradient(circle at 50% 32%, #DA3E29 0%, #C3301D 100%);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 #8F2215, 0 1px 4px rgba(201,50,31,.4); }
-    .pad.dir .stop:disabled { color:#D9B9B3; border-color:#E6D4D0; background:#F2E9E7; box-shadow:inset 0 1px 0 #FFFFFF, 0 1px 0 #E2D2CE; }
-    .pad.dir .stop:disabled .kc { color:#D9B9B3; }
-    .pad.num { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; padding:0 6px; }
-    .pad.num button { height:56px; border-radius:15px; font-size:21px; }
-    .kbd-hint { margin:24px 6px 0; font-size:13px; color:var(--muted); text-align:center; line-height:2; }
-    .kbd-hint .keys { white-space:nowrap; }
-    kbd { display:inline-block; min-width:22px; padding:3px 5px 2px; font:700 11.5px/1.2 var(--font); color:var(--ink); background:#FFFFFF; border:1px solid var(--key-edge); border-bottom-width:2px; border-radius:5px; text-align:center; }
-    @media (hover:none) and (pointer:coarse) { .kbd-hint { display:none; } }
-    .codes { padding:4px 0 0; }
-    .codes h2 { margin:0 6px; font-size:17px; font-weight:800; letter-spacing:-0.02em; }
-    .codes-note { margin:4px 6px 12px; font-size:13.5px; color:var(--muted); }
-    .code-list { list-style:none; margin:0; padding:0; background:var(--shell); border:1px solid var(--shell-line); border-radius:22px; overflow:hidden; }
-    .code-list li + li { border-top:1px solid #E3E5E0; }
-    .code-link { display:grid; grid-template-columns:40px 1fr 16px; align-items:center; gap:14px; padding:13px 18px 13px 13px; color:var(--ink); text-decoration:none; transition:background .15s ease; }
-    .code-link:hover { background:#FFFFFF; }
-    .code-icon { width:40px; height:40px; border-radius:12px; background:var(--screen); color:var(--led); display:grid; place-items:center; }
-    .code-icon svg { width:22px; height:22px; display:block; }
-    .code-text b { display:block; font-size:15.5px; font-weight:700; line-height:1.3; }
-    .code-text small { display:block; font-size:12.5px; color:var(--muted); line-height:1.4; }
-    .code-go { color:var(--faint); transition:color .15s ease, transform .15s ease; }
-    .code-go svg { width:16px; height:16px; display:block; }
-    .code-link:hover .code-go { color:var(--ink); transform:translate(1px,-1px); }
-    footer { max-width:880px; margin:0 auto; padding:40px 16px max(32px, env(safe-area-inset-bottom)); text-align:center; font-size:12.5px; line-height:1.8; color:var(--muted); }
-    footer strong { color:var(--ink); font-weight:600; }
-    @media (min-width:960px) {
-      .page { max-width:880px; padding-top:56px; grid-template-columns:440px 1fr; column-gap:44px; row-gap:22px; align-items:start; }
-      .masthead { grid-column:1 / -1; }
-      .codes { position:sticky; top:32px; padding-top:10px; }
+    *{box-sizing:border-box}
+    html{-webkit-text-size-adjust:100%;color-scheme:light}
+    body{
+      margin:0;min-height:100svh;font-family:var(--font);color:var(--ink);word-break:keep-all;
+      background:
+        radial-gradient(circle at 50% 0, #FFE57A 0, transparent 60%),
+        radial-gradient(circle, rgba(0,0,0,.09) 1.6px, transparent 2px) 0 0/22px 22px,
+        var(--body);
+      -webkit-font-smoothing:antialiased;overscroll-behavior:none;
     }
-    @media (max-width:370px) {
-      .screen { padding:16px 16px 12px; } .screen-top { gap:18px; }
-      .matrix { grid-template-columns:repeat(5,13px); grid-template-rows:repeat(5,13px); gap:7px; }
-      .line { font-size:38px; }
-      .pad.dir { grid-template-columns:repeat(3,68px); grid-template-rows:repeat(3,68px); }
-      .pad.dir::before { width:82px; } .pad.dir::after { left:calc(50% - 115px); right:calc(50% - 115px); height:82px; }
+    :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+    button{font-family:inherit}
+
+    .wrap{max-width:460px;margin:0 auto;padding:max(18px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom));display:grid;gap:16px}
+
+    /* ── 머리: 굵은 제목 + 로봇 선택 ── */
+    .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:0 4px}
+    h1{margin:0;font:400 34px/0.95 var(--disp);letter-spacing:-.01em;color:var(--ink)}
+    h1 small{display:block;font:700 13px/1.3 var(--font);letter-spacing:0;margin-top:6px;opacity:.72}
+    .robot{display:flex;padding:4px;border-radius:14px;background:var(--body-lo);box-shadow:inset 0 2px 3px rgba(0,0,0,.18)}
+    .robot button{border:0;background:none;padding:8px 11px;border-radius:10px;font:700 14px/1 var(--font);color:#5B4A00;cursor:pointer}
+    .robot button[aria-pressed="true"]{background:var(--ink);color:var(--body);box-shadow:0 2px 0 #000}
+
+    /* ── 마이크로비트 화면: 이 페이지의 주인공 ── */
+    .mb{
+      position:relative;background:linear-gradient(170deg,#25272B,var(--plate) 40%,var(--plate-lo));
+      border-radius:26px 26px 14px 14px;padding:40px 18px 0;color:#EDEDED;
+      box-shadow:0 0 0 2px var(--body-edge),0 10px 0 -2px var(--body-edge),0 18px 30px -12px rgba(60,40,0,.55);
     }
-    @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+    .mb::before,.mb::after{ /* 기판 나사 구멍 */
+      content:"";position:absolute;top:14px;width:14px;height:14px;border-radius:50%;
+      background:radial-gradient(circle,var(--plate-lo) 40%,var(--gold) 44%,var(--gold) 62%,transparent 66%)}
+    .mb::before{left:14px}.mb::after{right:14px}
+    .mb-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px}
+    .hw{ /* 장식용 A·B 버튼 */
+      width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:400 15px var(--disp);color:#8B8E93;
+      background:radial-gradient(circle at 50% 40%,#3A3D42,#1E2023);box-shadow:inset 0 0 0 3px #2B2E32,0 0 0 2px #0B0C0D}
+    .hw.lit{color:var(--plate);background:radial-gradient(circle at 50% 40%,var(--gold-hi),var(--gold))}
+    .matrix{justify-self:center;display:grid;grid-template-columns:repeat(5,22px);grid-template-rows:repeat(5,22px);gap:14px;padding:6px}
+    .matrix span{border-radius:4px;background:#2A2C30;box-shadow:inset 0 1px 0 rgba(255,255,255,.06);transition:background .1s, box-shadow .1s}
+    .matrix span.on{background:var(--led);box-shadow:0 0 8px 2px rgba(255,59,47,.75),0 0 24px rgba(255,59,47,.35)}
+    .readout{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:14px 2px 0;padding:12px 2px 0;border-top:1px solid #303237}
+    #status{font-size:14px;line-height:1.45;color:#B9BCC1;min-height:2.9em}
+    body[data-link="connected"] #status{color:#F2F2F2}
+    .sent{font:400 34px/1 var(--disp);color:#F2F2F2;min-width:1.2em;text-align:right}
+    .sent.flash{animation:flash .6s ease-out}
+    @keyframes flash{from{color:var(--led);text-shadow:0 0 16px rgba(255,59,47,.7)}to{color:#F2F2F2;text-shadow:none}}
+    /* 금색 단자 = 연결 상태 표시줄 */
+    .edge{display:grid;grid-template-columns:3fr 1fr 3fr 1fr 3fr 1fr 2fr 1fr 2fr;gap:3px;margin:14px -18px 0;padding:0 18px;height:30px;align-items:end}
+    .edge i{display:block;height:100%;background:linear-gradient(180deg,var(--gold-hi),var(--gold));border-radius:3px 3px 0 0;position:relative}
+    .edge i:nth-child(even){height:62%;opacity:.85}
+    .edge i b{position:absolute;inset:auto 0 5px;text-align:center;font:700 10px/1 var(--font);color:#5A4510}
+    .dot{position:absolute;top:13px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;font:700 12px var(--font);color:#8B8E93}
+    .dot::before{content:"";width:9px;height:9px;border-radius:50%;background:#4A4D52}
+    body[data-link="connected"] .dot{color:#CFF5DC}
+    body[data-link="connected"] .dot::before{background:var(--go);box-shadow:0 0 10px var(--go)}
+    body[data-link="reconnecting"] .dot::before{background:var(--wait);box-shadow:0 0 10px var(--wait);animation:blink 1s steps(2,start) infinite}
+    @keyframes blink{to{opacity:.25}}
+
+    /* ── 연결 레버 ── */
+    .link{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+    .link button{height:54px;border-radius:16px;border:0;font:800 16px/1 var(--font);cursor:pointer;transition:transform .06s}
+    #connectButton{color:var(--body);background:var(--ink);box-shadow:0 4px 0 #000}
+    #disconnectButton{color:var(--ink);background:var(--body-hi);box-shadow:inset 0 0 0 2px var(--body-edge),0 4px 0 var(--body-edge)}
+    .link button:disabled{opacity:.38;cursor:default;box-shadow:none;transform:translateY(4px)}
+    .link button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #000}
+
+    /* ── 조종부 ── */
+    .controls{display:grid;gap:18px}
+    .key{
+      position:relative;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink);
+      background:linear-gradient(180deg,var(--brick-hi),var(--brick) 70%);border-radius:12px;
+      box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 5px 0 var(--brick-lo),0 8px 12px -6px rgba(0,0,0,.45);
+      transition:transform .05s, box-shadow .05s;
+    }
+    .key b{font:400 26px/1 var(--disp)}
+    .key small{font:700 11.5px/1.15 var(--font);color:#3F4246;text-align:center;padding:0 4px;min-height:1.15em}
+    .key:active:not(:disabled),.key.active{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 var(--brick-lo)}
+    .key:disabled{cursor:default;filter:saturate(.4) brightness(1.06);opacity:.55;box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 2px 0 var(--brick-lo)}
+    .key svg{width:26px;height:26px}
+
+    /* 방향 십자: 노란 판 위 회색 브릭 + 빨간 정지 */
+    .dpad{
+      position:relative;justify-self:center;display:grid;gap:8px;
+      grid-template-columns:repeat(3,86px);grid-template-rows:repeat(3,86px);
+      grid-template-areas:". w ." "a x d" ". s .";padding:12px;border-radius:30px;
+      background:var(--body-lo);box-shadow:inset 0 3px 6px rgba(0,0,0,.2),0 1px 0 var(--body-hi);
+    }
+    .k-w{grid-area:w}.k-a{grid-area:a}.k-x{grid-area:x}.k-d{grid-area:d}.k-s{grid-area:s}
+    .k-a svg{transform:rotate(-90deg)}.k-d svg{transform:rotate(90deg)}.k-s svg{transform:rotate(180deg)}
+    .k-x{border-radius:50%;color:#fff;background:radial-gradient(circle at 50% 30%,#F0503F,var(--red) 60%,#A81A12);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 5px 0 #7E130C,0 8px 14px -6px rgba(120,20,10,.6)}
+    .k-x small{color:rgba(255,255,255,.9)}
+    .k-x:active:not(:disabled),.k-x.active{box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 1px 0 #7E130C}
+
+    /* 숫자: 레고 브릭 (위에 스터드) */
+    .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px;padding:8px 2px 0}
+    .nums .key{height:70px;border-radius:10px}
+    .nums .key::before{ /* 스터드 */
+      content:"";position:absolute;top:-7px;left:50%;width:30px;height:9px;transform:translateX(-50%);border-radius:5px 5px 2px 2px;
+      background:linear-gradient(180deg,var(--brick-hi),var(--brick));box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+    .nums .key.empty small{color:#6B7075;font-weight:600}
+
+    .hint{margin:4px 0 0;text-align:center;font-size:13px;color:#5B4A00}
+    kbd{display:inline-block;min-width:22px;padding:3px 5px 2px;font:700 12px/1.2 var(--font);background:var(--body-hi);border-radius:5px;box-shadow:0 2px 0 var(--body-edge)}
+    @media (hover:none) and (pointer:coarse){.hint{display:none}}
+
+    /* ── 코드 안내 (접힘) ── */
+    details.codes{background:var(--body-hi);border-radius:18px;box-shadow:inset 0 0 0 2px var(--body-edge)}
+    details.codes summary{cursor:pointer;list-style:none;padding:15px 18px;font:800 15px/1.3 var(--font);display:flex;justify-content:space-between}
+    details.codes summary::-webkit-details-marker{display:none}
+    details.codes summary::after{content:"+";font:400 22px/1 var(--disp)}
+    details.codes[open] summary::after{content:"−"}
+    .codes p{margin:0 18px 10px;font-size:13.5px;line-height:1.55}
+    .codes ul{list-style:none;margin:0;padding:0 10px 12px;display:grid;gap:6px}
+    .codes a{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 12px;border-radius:12px;background:var(--plate);color:#F2F2F2;text-decoration:none;font-weight:700;font-size:15px}
+    .codes a span{font-weight:500;font-size:12.5px;color:#A9ACB1}
+    .warnbox{margin:0;padding:12px 14px;border-radius:14px;background:var(--plate);color:#FFE36B;font-size:13.5px;line-height:1.5}
+    footer{text-align:center;font-size:12px;line-height:1.7;color:#5B4A00;padding:4px 0 0}
+
+    /* ── 가로로 들면: 게임기처럼 양손 배치 ── */
+    @media (orientation:landscape) and (min-width:640px) and (max-height:620px){
+      .wrap{max-width:none;grid-template-columns:auto minmax(250px,330px) auto;grid-template-areas:"dpad screen nums" "dpad link nums";
+        align-items:center;justify-content:center;column-gap:16px;row-gap:10px;padding:max(10px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 10px max(18px,env(safe-area-inset-left))}
+      .top,.codes,footer,.warnbox{display:none}
+      .controls{display:contents}
+      .dpad{grid-area:dpad;grid-template-columns:repeat(3,66px);grid-template-rows:repeat(3,66px);gap:6px;padding:10px}
+      .dpad .key small{font-size:10.5px}
+      .mb{grid-area:screen}
+      .link{grid-area:link}
+      .nums{grid-area:nums;width:228px;gap:12px 8px}
+      .nums .key{height:56px}
+      .mb{padding-top:34px}.mb::before,.mb::after{top:10px}.dot{top:9px}
+      .matrix{grid-template-columns:repeat(5,16px);grid-template-rows:repeat(5,16px);gap:10px}
+      .hw{width:30px;height:30px}
+      #status{min-height:0;font-size:13px}
+      .edge{height:22px}
+    }
+    @media (max-width:370px){
+      .dpad{grid-template-columns:repeat(3,76px);grid-template-rows:repeat(3,76px)}
+      .matrix{grid-template-columns:repeat(5,18px);grid-template-rows:repeat(5,18px);gap:11px}
+      h1{font-size:29px}
+    }
+    @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
   </style>
 </head>
 <body data-link="idle">
-  <div class="page">
-    <header class="masthead">
-      <div class="title-row">
-        <h1>micro:bit 컨트롤러</h1>
-        <span class="version">v13</span>
+  <div class="wrap">
+    <header class="top">
+      <h1>micro:bit<br>컨트롤러<small>v13 · 블루투스 송신</small></h1>
+      <div class="robot" role="group" aria-label="조종할 로봇">
+        <button data-robot="rc" aria-pressed="true">RC카</button>
+        <button data-robot="dog" aria-pressed="false">로봇개</button>
+        <button data-robot="basic" aria-pressed="false">기본</button>
       </div>
-      <p class="access">안드로이드·PC는 <strong>크롬</strong>, 아이폰·아이패드는 <strong>Bluefy 앱</strong>에서 이 주소를 여세요.</p>
-      <p class="warnbox" id="frameWarn" hidden>이 컨트롤러가 다른 페이지의 틀(iframe) 안에서 열렸어요. 아이폰 Bluefy에서는 블루투스 검색이 멈출 수 있으니, 이 페이지 주소를 직접 여세요.</p>
     </header>
+    <p class="warnbox" id="frameWarn" hidden>이 컨트롤러가 다른 페이지의 틀 안에서 열렸어요. 아이폰 Bluefy에서는 검색이 멈출 수 있으니 이 주소를 직접 여세요.</p>
 
-    <main class="remote">
-      <section class="screen" aria-label="송신 표시">
-        <div class="screen-top">
-          <div class="matrix" id="matrix" aria-hidden="true"></div>
-          <div class="readout">
-            <div class="readout-label">보낸 명령</div>
-            <div id="sent" class="line" aria-live="polite">–</div>
-          </div>
-        </div>
-        <div class="status-row">
-          <span class="status-dot" aria-hidden="true"></span>
-          <div id="status">마이크로비트를 연결하세요</div>
-        </div>
-      </section>
+    <section class="mb" aria-label="마이크로비트 화면">
+      <span class="dot" id="dot">연결 안 됨</span>
+      <div class="mb-row">
+        <span class="hw" id="hwA" aria-hidden="true">A</span>
+        <div class="matrix" id="matrix" aria-hidden="true"></div>
+        <span class="hw" id="hwB" aria-hidden="true">B</span>
+      </div>
+      <div class="readout">
+        <div id="status">마이크로비트를 연결하세요</div>
+        <div id="sent" class="sent" aria-live="polite" aria-label="보낸 명령">–</div>
+      </div>
+      <div class="edge" aria-hidden="true"><i><b>0</b></i><i></i><i><b>1</b></i><i></i><i><b>2</b></i><i></i><i><b>3V</b></i><i></i><i><b>GND</b></i></div>
+    </section>
 
-      <div class="link-switch" role="group" aria-label="블루투스 연결">
-        <button id="connectButton">기기 연결</button>
-        <button id="disconnectButton" disabled>연결 해제</button>
+    <div class="link" role="group" aria-label="블루투스 연결">
+      <button id="connectButton">기기 연결</button>
+      <button id="disconnectButton" disabled>연결 해제</button>
+    </div>
+
+    <div class="controls">
+      <div class="dpad" role="group" aria-label="방향">
+        <button data-cmd="w" class="key k-w" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5 19 16.5H5Z" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><small data-cap="w"></small></button>
+        <button data-cmd="a" class="key k-a" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5 19 16.5H5Z" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><small data-cap="a"></small></button>
+        <button data-cmd="x" class="key k-x" disabled><b>X</b><small data-cap="x"></small></button>
+        <button data-cmd="d" class="key k-d" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5 19 16.5H5Z" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><small data-cap="d"></small></button>
+        <button data-cmd="s" class="key k-s" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5 19 16.5H5Z" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><small data-cap="s"></small></button>
       </div>
 
-      <div class="pads">
-        <div class="pad dir" role="group" aria-label="방향">
-          <button data-cmd="w" class="k-w" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2 18.6 16H5.4Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
-            <span class="kc">W</span>
-          </button>
-          <button data-cmd="a" class="k-a" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2 18.6 16H5.4Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
-            <span class="kc">A</span>
-          </button>
-          <button data-cmd="x" class="k-x stop" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.2" fill="currentColor"/></svg>
-            <span class="kc">X</span>
-          </button>
-          <button data-cmd="d" class="k-d" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2 18.6 16H5.4Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
-            <span class="kc">D</span>
-          </button>
-          <button data-cmd="s" class="k-s" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2 18.6 16H5.4Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
-            <span class="kc">S</span>
-          </button>
-        </div>
-
-        <div class="pad num" role="group" aria-label="숫자">
-          <button data-cmd="1" disabled>1</button>
-          <button data-cmd="2" disabled>2</button>
-          <button data-cmd="3" disabled>3</button>
-          <button data-cmd="4" disabled>4</button>
-          <button data-cmd="5" disabled>5</button>
-          <button data-cmd="6" disabled>6</button>
-          <button data-cmd="7" disabled>7</button>
-          <button data-cmd="8" disabled>8</button>
-          <button data-cmd="9" disabled>9</button>
-        </div>
+      <div class="nums" role="group" aria-label="숫자">
+        <button data-cmd="1" class="key" disabled><b>1</b><small data-cap="1"></small></button>
+        <button data-cmd="2" class="key" disabled><b>2</b><small data-cap="2"></small></button>
+        <button data-cmd="3" class="key" disabled><b>3</b><small data-cap="3"></small></button>
+        <button data-cmd="4" class="key" disabled><b>4</b><small data-cap="4"></small></button>
+        <button data-cmd="5" class="key" disabled><b>5</b><small data-cap="5"></small></button>
+        <button data-cmd="6" class="key" disabled><b>6</b><small data-cap="6"></small></button>
+        <button data-cmd="7" class="key" disabled><b>7</b><small data-cap="7"></small></button>
+        <button data-cmd="8" class="key" disabled><b>8</b><small data-cap="8"></small></button>
+        <button data-cmd="9" class="key" disabled><b>9</b><small data-cap="9"></small></button>
       </div>
+      <p class="hint">키보드: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>X</kbd> <kbd>1</kbd>~<kbd>9</kbd></p>
+    </div>
 
-      <p class="kbd-hint">
-        키보드로도 보낼 수 있어요
-        <span class="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>X</kbd> <kbd>1</kbd>~<kbd>9</kbd></span>
-      </p>
-    </main>
-
-    <aside class="codes" aria-labelledby="codes-title">
-      <h2 id="codes-title">마이크로비트 코드</h2>
-      <p class="codes-note">MakeCode에서 열어 마이크로비트에 내려받은 뒤 연결하세요. 휴대폰·태블릿으로 연결하려면 MakeCode 프로젝트 설정에서 <b>No Pairing Required</b>를 켜고 내려받으세요.</p>
-      <ul class="code-list">
-        <li>
-          <a class="code-link" href="https://makecode.microbit.org/S55167-31605-41756-30986" target="_blank" rel="noopener">
-            <span class="code-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="currentColor">
-                <circle cx="6" cy="6" r="1.9"/><circle cx="12" cy="6" r="1.9"/><circle cx="18" cy="6" r="1.9"/>
-                <circle cx="6" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18" cy="12" r="1.9"/>
-                <circle cx="6" cy="18" r="1.9"/><circle cx="12" cy="18" r="1.9"/><circle cx="18" cy="18" r="1.9"/>
-              </svg>
-            </span>
-            <span class="code-text"><b>기본</b><small>받은 키를 LED에 표시</small></span>
-            <span class="code-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
-          </a>
-        </li>
-        <li>
-          <a class="code-link" href="https://makecode.microbit.org/S64052-25731-44349-60916" target="_blank" rel="noopener">
-            <span class="code-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3.5 15.5v-3.2l2.9-3.4h7.2l3.4 3.4h2.6a1 1 0 0 1 1 1v2.2"/>
-                <path d="M9.6 15.5h4.8"/>
-                <circle cx="7.4" cy="15.8" r="2.1"/><circle cx="16.6" cy="15.8" r="2.1"/>
-              </svg>
-            </span>
-            <span class="code-text"><b>RC카</b><small>우쿵 보드로 바퀴와 서보 움직이기</small></span>
-            <span class="code-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
-          </a>
-        </li>
-        <li>
-          <a class="code-link" href="https://makecode.microbit.org/S60588-55684-01327-15638" target="_blank" rel="noopener">
-            <span class="code-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="currentColor">
-                <ellipse cx="12" cy="15.6" rx="4.6" ry="3.7"/>
-                <ellipse cx="5.9" cy="10.4" rx="1.9" ry="2.3"/>
-                <ellipse cx="9.6" cy="6.6" rx="1.9" ry="2.3"/>
-                <ellipse cx="14.4" cy="6.6" rx="1.9" ry="2.3"/>
-                <ellipse cx="18.1" cy="10.4" rx="1.9" ry="2.3"/>
-              </svg>
-            </span>
-            <span class="code-text"><b>로봇개</b><small>8관절 다리로 걷기</small></span>
-            <span class="code-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
-          </a>
-        </li>
+    <details class="codes">
+      <summary>마이크로비트 코드 받기</summary>
+      <p>MakeCode에서 열어 마이크로비트에 내려받은 뒤 연결하세요. 휴대폰·태블릿으로 연결하려면 톱니바퀴 → 프로젝트 설정에서 <b>No Pairing Required</b>를 켜고 내려받으세요.</p>
+      <ul>
+        <li><a href="https://makecode.microbit.org/S64052-25731-44349-60916" target="_blank" rel="noopener">RC카 <span>바퀴 M1·M2, 서보 S0</span></a></li>
+        <li><a href="https://makecode.microbit.org/S60588-55684-01327-15638" target="_blank" rel="noopener">로봇개 <span>서보 8개로 걷기</span></a></li>
+        <li><a href="https://makecode.microbit.org/S55167-31605-41756-30986" target="_blank" rel="noopener">기본 <span>받은 글자를 LED에 표시</span></a></li>
       </ul>
-    </aside>
-  </div>
+    </details>
 
-  <footer>
-    <strong>버전 13</strong> (송신 전용) | 업데이트: 2026. 11. 07<br>
-    개발: 상암고 교사 성원경 &amp; Claude Fable 5<br>
-    단독 페이지 사본 (iframe 없이 열기용)
-  </footer>
+    <footer>버전 13 (송신 전용) · 원본 개발: 상암고 교사 성원경 &amp; Claude Fable 5<br>아이폰·아이패드는 Bluefy 앱, 안드로이드·PC는 크롬에서 여세요.</footer>
+  </div>
 
   <script>
     const UART_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
@@ -259,7 +258,30 @@
     const SETTLE_MS        = 300;
     const RECONNECT_TRIES  = 3;
     const RECONNECT_DELAY  = 2000;
-    const PICKER_HINT_MS   = 10000; // [추가] 기기 선택 창이 이 시간 넘게 안 닫히면 안내
+    const PICKER_HINT_MS   = 10000;
+
+    /* ── 키 설명: 교안 코드 기준 ── */
+    const CAPS = {
+      rc:   {w:'전진', a:'좌회전', d:'우회전', s:'후진', x:'정지', 1:'서보 +20°', 2:'서보 −20°'},
+      dog:  {w:'전진', a:'좌회전', d:'우회전', s:'후진', x:'기본 자세', 1:'빠르게', 2:'느리게', 3:'장애물 넘기', 4:'보폭 넓게', 5:'보폭 좁게', 6:'낮은 걸음'},
+      basic:{w:'W', a:'A', d:'D', s:'S', x:'정지'}
+    };
+    let robot = 'rc';
+    try { robot = localStorage.getItem('mb-robot') || 'rc'; } catch (_) {}
+    function applyCaps(){
+      document.querySelectorAll('.robot button').forEach(b => b.setAttribute('aria-pressed', b.dataset.robot === robot));
+      document.querySelectorAll('[data-cap]').forEach(el => {
+        const k = el.dataset.cap, t = CAPS[robot][k];
+        el.textContent = t || (/^\d$/.test(k) ? '빈 칸' : '');
+        el.parentElement.classList.toggle('empty', !t && /^\d$/.test(k));
+      });
+    }
+    document.querySelector('.robot').addEventListener('click', e => {
+      const b = e.target.closest('[data-robot]'); if (!b) return;
+      robot = b.dataset.robot; try { localStorage.setItem('mb-robot', robot); } catch (_) {}
+      applyCaps();
+    });
+    applyCaps();
 
     let device = null, txChar = null;
     let useAckedWrite = true;
@@ -279,14 +301,14 @@
 
     const statusEl   = document.getElementById('status');
     const sentEl     = document.getElementById('sent');
+    const dotEl      = document.getElementById('dot');
     const btnConnect = document.getElementById('connectButton');
     const btnDisc    = document.getElementById('disconnectButton');
-    const pads       = document.querySelectorAll('.pad button[data-cmd]');
+    const pads       = document.querySelectorAll('button[data-cmd]');
 
     const encoder = new TextEncoder();
     const delay = ms => new Promise(r => setTimeout(r, ms));
 
-    // [추가] 틀(iframe) 안에서 열렸는지 확인
     let inFrame = false;
     try { inFrame = window.self !== window.top; } catch (_) { inFrame = true; }
     if (inFrame) document.getElementById('frameWarn').hidden = false;
@@ -301,11 +323,11 @@
     const GLYPHS = {
       'heart': [0b01010,0b11111,0b11111,0b01110,0b00100],
       'no':    [0b10001,0b01010,0b00100,0b01010,0b10001],
-      'w': [0b10001,0b10001,0b10101,0b10101,0b01010],
-      'a': [0b01110,0b10001,0b11111,0b10001,0b10001],
-      's': [0b01111,0b10000,0b01110,0b00001,0b11110],
-      'd': [0b11110,0b10001,0b10001,0b10001,0b11110],
-      'x': [0b10001,0b01010,0b00100,0b01010,0b10001],
+      'w': [0b00100,0b01110,0b10101,0b00100,0b00100],
+      'a': [0b00100,0b01000,0b11111,0b01000,0b00100],
+      's': [0b00100,0b00100,0b10101,0b01110,0b00100],
+      'd': [0b00100,0b00010,0b11111,0b00010,0b00100],
+      'x': [0b00000,0b01110,0b01110,0b01110,0b00000],
       '1': [0b00100,0b01100,0b00100,0b00100,0b01110],
       '2': [0b01110,0b10001,0b00110,0b01000,0b11111],
       '3': [0b11110,0b00001,0b00110,0b00001,0b11110],
@@ -330,9 +352,9 @@
     function logStatus(msg){ statusEl.textContent = msg; }
     function logSent(cmd){
       sentEl.textContent = cmd.toUpperCase();
-      sentEl.classList.remove('sent-active');
+      sentEl.classList.remove('flash');
       void sentEl.offsetWidth;
-      sentEl.classList.add('sent-active');
+      sentEl.classList.add('flash');
       renderMatrix(cmd);
     }
 
@@ -340,6 +362,9 @@
       const on = (state === 'connected');
       document.body.dataset.link = state;
       document.body.classList.toggle('is-connected', on);
+      dotEl.textContent = on ? (device && device.name ? device.name.replace('BBC micro:bit', '').trim() || '연결됨' : '연결됨') : state === 'reconnecting' ? '다시 연결 중' : '연결 안 됨';
+      document.getElementById('hwA').classList.toggle('lit', on);
+      document.getElementById('hwB').classList.toggle('lit', on);
       btnConnect.disabled = on;
       btnDisc.disabled = (state === 'idle');
       pads.forEach(b => b.disabled = !on);
@@ -393,7 +418,7 @@
           } catch (e) {
             if (linkId !== myLink || !isConnected || (device && !device.gatt.connected)) break;
             txErrorCount++;
-            logStatus(`⚠️ 전송 오류 (${txErrorCount}/${MAX_TX_ERRORS}): ${e.message}`);
+            logStatus(`전송 오류 (${txErrorCount}/${MAX_TX_ERRORS}): ${e.message}`);
             if (sendQueue.length === 0) sendQueue.push(next);
             if (txErrorCount >= MAX_TX_ERRORS){
               sendQueue = [];
@@ -476,7 +501,7 @@
     function scheduleReconnect(ms){
       clearTimeout(reconnectTimer);
       const attempt = RECONNECT_TRIES - reconnectLeft + 1;
-      logStatus(`연결 끊김 — 자동 재연결 시도 (${attempt}/${RECONNECT_TRIES})...`);
+      logStatus(`연결이 끊겼어요. 다시 연결하는 중 (${attempt}/${RECONNECT_TRIES})...`);
       setUi('reconnecting');
       reconnectTimer = setTimeout(tryReconnect, ms);
     }
@@ -496,7 +521,7 @@
       try {
         const server = await dev.gatt.connect();
         await setupServices(server);
-        logStatus('재연결 완료됨');
+        logStatus('다시 연결됐어요');
       } catch (e) {
         try { if (dev.gatt.connected) dev.gatt.disconnect(); } catch (_) {}
         if (dev === device && wantConnected && !isConnected){
@@ -505,7 +530,7 @@
           } else {
             setUi('idle');
             keepScreenOn(false);
-            logStatus('재연결 실패. [기기 연결]을 눌러 다시 연결하세요.');
+            logStatus('다시 연결하지 못했어요. [기기 연결]을 눌러 주세요.');
           }
         }
       } finally {
@@ -515,7 +540,7 @@
 
     btnConnect.addEventListener('click', async () => {
       if (!navigator.bluetooth){
-        logStatus('이 브라우저는 웹 블루투스를 지원하지 않아요. 안드로이드·PC는 크롬, 아이폰·아이패드는 Bluefy 앱으로 접속하세요.');
+        logStatus('이 브라우저는 웹 블루투스를 지원하지 않아요. 안드로이드·PC는 크롬, 아이폰·아이패드는 Bluefy 앱으로 여세요.');
         return;
       }
       cancelReconnect();
@@ -536,10 +561,10 @@
 
       let pickerTimer = null;
       try {
-        logStatus('마이크로비트 검색 중...');
-        btnDisc.disabled = false; // [추가] 검색이 멈추면 [연결 해제]로 취소할 수 있게
+        logStatus('마이크로비트를 찾는 중...');
+        btnDisc.disabled = false;
         pickerTimer = setTimeout(() => {
-          if (!device) logStatus('기기 선택 창이 안 보이거나 목록이 비어 있나요? ① 마이크로비트에 블루투스 코드가 올라가 있는지 ② 다른 기기와 연결 중이 아닌지 ③ 아이폰 설정 → 블루투스에서 BBC micro:bit를 "이 기기 지우기" 했는지 확인하세요.');
+          if (!device) logStatus('기기 목록이 안 보이거나 비어 있나요? 마이크로비트에 블루투스 코드가 올라가 있는지, 다른 기기와 연결 중이 아닌지 확인하세요.');
         }, PICKER_HINT_MS);
         const dev = await navigator.bluetooth.requestDevice({
           filters: [{ namePrefix: 'BBC micro:bit' }],
@@ -549,14 +574,14 @@
         device = dev;
         dev.addEventListener('gattserverdisconnected', handleDisconnect);
         await connectWithRetry(dev, CONNECT_TRIES);
-        logStatus('연결 완료됨');
+        logStatus('연결됐어요. 키를 눌러 조종하세요.');
       } catch (e) {
         clearTimeout(pickerTimer);
         if (!isConnected){
           wantConnected = false;
           setUi('idle');
           logStatus(e && e.name === 'NotFoundError'
-            ? '기기 선택이 취소되었어요.'
+            ? '기기 선택을 취소했어요.'
             : '연결 실패: ' + (e && e.message ? e.message : e) + ' — 마이크로비트 코드의 프로젝트 설정에서 No Pairing Required를 켰는지 확인하세요.');
         }
       }
@@ -573,9 +598,11 @@
       logStatus('연결 해제됨');
     });
 
+    const buzz = () => { try { navigator.vibrate && navigator.vibrate(12); } catch (_) {} };
     pads.forEach(btn => {
       btn.addEventListener('click', () => {
         if (!isConnected) return;
+        buzz();
         enqueue(btn.dataset.cmd);
       });
     });
@@ -605,7 +632,7 @@
     });
 
     if (!navigator.bluetooth){
-      logStatus('이 브라우저는 웹 블루투스를 지원하지 않아요. 안드로이드·PC는 크롬, 아이폰·아이패드는 Bluefy 앱으로 접속하세요.');
+      logStatus('이 브라우저는 웹 블루투스를 지원하지 않아요. 안드로이드·PC는 크롬, 아이폰·아이패드는 Bluefy 앱으로 여세요.');
     }
   </script>
 </body>
