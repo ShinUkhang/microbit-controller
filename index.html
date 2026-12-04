@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#E4E6E2" />
+  <title>마이크로비트 웹블루투스 컨트롤러 v13</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <style>
+    /* 원본: CodePen "마빗 블루투스 통신 컨트롤 버전 13" (개발: 상암고 교사 성원경 & Claude Fable 5)
+       이 파일은 같은 코드를 CodePen 틀(iframe) 없이 단독 페이지로 열기 위한 사본입니다.
+       바뀐 점: ① iframe 안에서 열렸을 때 경고 ② 기기 선택 창이 10초 넘게 안 뜨면 안내 ③ 아이폰 안내 문구 */
+    :root {
+      --page:#E4E6E2; --shell:#F7F7F4; --shell-line:#D3D7D1; --well:#E9EAE6; --ink:#1D2227; --muted:#66707A; --faint:#A3AAAF;
+      --screen:#161B20; --screen-line:#2A3239; --led-off:#262D34; --led:#FF4130; --stop:#DA3A26; --go:#2BB36A; --wait:#E9A529;
+      --key-edge:#C9CEC8; --key-skirt:#BFC5BE;
+      --font:"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+    body { margin:0; min-height:100vh; font-family:var(--font); font-size:15px; line-height:1.5; color:var(--ink); background:var(--page); -webkit-font-smoothing:antialiased; word-break:keep-all; overflow-x:hidden; }
+    ::selection { background:#FFD9D3; }
+    :focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
+    .page { max-width:440px; margin:0 auto; padding:max(28px, env(safe-area-inset-top)) 16px 0; display:grid; gap:20px; }
+    .masthead { padding:0 6px; }
+    .title-row { display:flex; align-items:center; gap:10px; }
+    h1 { margin:0; font-size:26px; font-weight:800; letter-spacing:-0.03em; line-height:1.15; }
+    .version { font-size:12px; font-weight:700; line-height:1; padding:4px 7px 3px; border:1.5px solid var(--ink); border-radius:6px; }
+    .access { margin:7px 0 0; font-size:14px; color:var(--muted); }
+    .access strong { color:var(--ink); font-weight:700; }
+    .warnbox { margin:10px 0 0; padding:10px 12px; border-radius:12px; background:#FFF1D6; border:1px solid #E9C47A; font-size:13.5px; line-height:1.5; }
+    .remote { background:var(--shell); border:1px solid var(--shell-line); border-radius:34px; padding:14px 14px 22px;
+      box-shadow:inset 0 1px 0 #FFFFFF, 0 2px 6px rgba(29,34,39,.06), 0 22px 44px -22px rgba(29,34,39,.38); }
+    .screen { background:var(--screen); border-radius:22px; padding:20px 20px 14px; color:#F4F6F7; box-shadow:inset 0 0 0 1px #0E1216, inset 0 3px 12px rgba(0,0,0,.45); }
+    .screen-top { display:flex; align-items:center; gap:24px; }
+    .matrix { display:grid; grid-template-columns:repeat(5,16px); grid-template-rows:repeat(5,16px); gap:9px; flex-shrink:0; }
+    .matrix span { border-radius:3px; background:var(--led-off); transition:background .12s ease, box-shadow .12s ease; }
+    .matrix span.on { background:var(--led); box-shadow:0 0 6px 1px rgba(255,65,48,.7), 0 0 16px rgba(255,65,48,.3); }
+    .readout { min-width:0; flex:1; }
+    .readout-label { font-size:12.5px; color:#8D98A2; margin-bottom:8px; }
+    .line { font-size:46px; font-weight:800; line-height:1; letter-spacing:-0.02em; color:#F4F6F7; font-variant-numeric:tabular-nums; word-break:break-all; }
+    .line.sent-active { animation:sent-flash .7s ease-out; }
+    @keyframes sent-flash { from { color:var(--led); text-shadow:0 0 18px rgba(255,65,48,.55); } to { color:#F4F6F7; text-shadow:none; } }
+    .status-row { display:flex; align-items:flex-start; gap:10px; margin-top:18px; padding-top:12px; border-top:1px solid var(--screen-line); }
+    .status-dot { width:8px; height:8px; margin-top:6.5px; border-radius:50%; background:#4A535B; flex-shrink:0; transition:background .3s ease, box-shadow .3s ease; }
+    body[data-link="connected"] .status-dot { background:var(--go); box-shadow:0 0 8px rgba(43,179,106,.85); }
+    body[data-link="reconnecting"] .status-dot { background:var(--wait); box-shadow:0 0 8px rgba(233,165,41,.7); animation:led-blink 1s steps(2,start) infinite; }
+    @keyframes led-blink { to { opacity:.25; } }
+    #status { font-size:14px; line-height:1.5; color:#B6BFC6; }
+    body[data-link="connected"] #status { color:#F4F6F7; }
+    .link-switch { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:14px; padding:5px; background:var(--well); border-radius:19px; box-shadow:inset 0 1px 2px rgba(29,34,39,.12); }
+    .link-switch button { height:48px; border:0; border-radius:14px; font:700 15.5px/1 var(--font); color:var(--faint); background:transparent; cursor:pointer; transition:background .15s ease, color .15s ease, transform .06s ease; }
+    .link-switch button:disabled { cursor:default; }
+    #connectButton:not(:disabled) { color:#FFFFFF; background:var(--ink); box-shadow:0 2px 0 #000000, 0 4px 10px -4px rgba(29,34,39,.6); }
+    #disconnectButton:not(:disabled) { color:var(--ink); background:#FFFFFF; box-shadow:0 1px 0 var(--key-skirt), 0 2px 6px -2px rgba(29,34,39,.2); }
+    .link-switch button:active:not(:disabled) { transform:translateY(1px); }
+    .pads { display:grid; gap:26px; margin-top:24px; }
+    .pad button { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:0;
+      border:1px solid var(--key-edge); border-radius:16px; background:linear-gradient(180deg,#FFFFFF 0%,#F3F4F1 100%); color:var(--ink);
+      box-shadow:inset 0 1px 0 #FFFFFF, 0 3px 0 var(--key-skirt), 0 5px 10px -3px rgba(29,34,39,.2);
+      font:700 22px/1 var(--font); font-variant-numeric:tabular-nums; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+      user-select:none; -webkit-user-select:none; transition:transform .06s ease, box-shadow .06s ease, background .1s ease; }
+    .pad button:active:not(:disabled), .pad button.active { transform:translateY(3px); background:linear-gradient(180deg,#EFF0ED 0%,#E7E8E4 100%);
+      box-shadow:inset 0 1px 0 #FFFFFF, 0 0 0 var(--key-skirt), 0 1px 3px rgba(29,34,39,.16); }
+    .pad button:disabled { color:#B8BEC3; background:#F1F2EF; box-shadow:inset 0 1px 0 #FFFFFF, 0 1px 0 #D6DAD4; cursor:default; }
+    .pad svg { width:24px; height:24px; display:block; }
+    .kc { font-size:11.5px; font-weight:700; color:var(--muted); letter-spacing:0; }
+    .pad button:disabled .kc { color:#C3C8CC; }
+    .pad.dir { position:relative; display:grid; grid-template-columns:repeat(3,76px); grid-template-rows:repeat(3,76px); gap:6px; justify-content:center;
+      grid-template-areas:".  w  ." "a  x  d" ".  s  ."; }
+    .pad.dir::before, .pad.dir::after { content:""; position:absolute; z-index:0; background:var(--well); border-radius:24px; box-shadow:inset 0 1px 2px rgba(29,34,39,.1); }
+    .pad.dir::before { top:-7px; bottom:-7px; left:50%; width:90px; transform:translateX(-50%); }
+    .pad.dir::after { left:calc(50% - 127px); right:calc(50% - 127px); top:50%; height:90px; transform:translateY(-50%); }
+    .k-w { grid-area:w; } .k-a { grid-area:a; } .k-x { grid-area:x; } .k-d { grid-area:d; } .k-s { grid-area:s; }
+    .k-a svg { transform:rotate(-90deg); } .k-d svg { transform:rotate(90deg); } .k-s svg { transform:rotate(180deg); }
+    .pad.dir .stop { border-radius:50%; color:#FFFFFF; border-color:#A8291A; background:radial-gradient(circle at 50% 32%, #EE4D37 0%, var(--stop) 55%, #C3301D 100%);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 #8F2215, 0 7px 14px -5px rgba(201,50,31,.6); }
+    .pad.dir .stop .kc { color:rgba(255,255,255,.82); }
+    .pad.dir .stop:active:not(:disabled), .pad.dir .stop.active { background:radial-gradient(circle at 50% 32%, #DA3E29 0%, #C3301D 100%);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 #8F2215, 0 1px 4px rgba(201,50,31,.4); }
+    .pad.dir .stop:disabled { color:#D9B9B3; border-color:#E6D4D0; background:#F2E9E7; box-shadow:inset 0 1px 0 #FFFFFF, 0 1px 0 #E2D2CE; }
+    .pad.dir .stop:disabled .kc { color:#D9B9B3; }
+    .pad.num { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; padding:0 6px; }
+    .pad.num button { height:56px; border-radius:15px; font-size:21px; }
+    .kbd-hint { margin:24px 6px 0; font-size:13px; color:var(--muted); text-align:center; line-height:2; }
+    .kbd-hint .keys { white-space:nowrap; }
+    kbd { display:inline-block; min-width:22px; padding:3px 5px 2px; font:700 11.5px/1.2 var(--font); color:var(--ink); background:#FFFFFF; border:1px solid var(--key-edge); border-bottom-width:2px; border-radius:5px; text-align:center; }
+    @media (hover:none) and (pointer:coarse) { .kbd-hint { display:none; } }
+    .codes { padding:4px 0 0; }
+    .codes h2 { margin:0 6px; font-size:17px; font-weight:800; letter-spacing:-0.02em; }
+    .codes-note { margin:4px 6px 12px; font-size:13.5px; color:var(--muted); }
+    .code-list { list-style:none; margin:0; padding:0; background:var(--shell); border:1px solid var(--shell-line); border-radius:22px; overflow:hidden; }
+    .code-list li + li { border-top:1px solid #E3E5E0; }
+    .code-link { display:grid; grid-template-columns:40px 1fr 16px; align-items:center; gap:14px; padding:13px 18px 13px 13px; color:var(--ink); text-decoration:none; transition:background .15s ease; }
+    .code-link:hover { background:#FFFFFF; }
+    .code-icon { width:40px; height:40px; border-radius:12px; background:var(--screen); color:var(--led); display:grid; place-items:center; }
+    .code-icon svg { width:22px; height:22px; display:block; }
+    .code-text b { display:block; font-size:15.5px; font-weight:700; line-height:1.3; }
+    .code-text small { display:block; font-size:12.5px; color:var(--muted); line-height:1.4; }
+    .code-go { color:var(--faint); transition:color .15s ease, transform .15s ease; }
+    .code-go svg { width:16px; height:16px; display:block; }
+    .code-link:hover .code-go { color:var(--ink); transform:translate(1px,-1px); }
+    footer { max-width:880px; margin:0 auto; padding:40px 16px max(32px, env(safe-area-inset-bottom)); text-align:center; font-size:12.5px; line-height:1.8; color:var(--muted); }
+    footer strong { color:var(--ink); font-weight:600; }
+    @media (min-width:960px) {
+      .page { max-width:880px; padding-top:56px; grid-template-columns:440px 1fr; column-gap:44px; row-gap:22px; align-items:start; }
+      .masthead { grid-column:1 / -1; }
+      .codes { position:sticky; top:32px; padding-top:10px; }
+    }
+    @media (max-width:370px) {
+      .screen { padding:16px 16px 12px; } .screen-top { gap:18px; }
+      .matrix { grid-template-columns:repeat(5,13px); grid-template-rows:repeat(5,13px); gap:7px; }
+      .line { font-size:38px; }
+      .pad.dir { grid-template-columns:repeat(3,68px); grid-template-rows:repeat(3,68px); }
+      .pad.dir::before { width:82px; } .pad.dir::after { left:calc(50% - 115px); right:calc(50% - 115px); height:82px; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+  </style>
+</head>
+<body data-link="idle">
+  <div class="page">
+    <header class="masthead">
+      <div class="title-row">
+        <h1>micro:bit 컨트롤러</h1>
+        <span class="version">v13</span>
+      </div>
+      <p class="access">안드로이드·PC는 <strong>크롬</strong>, 아이폰·아이패드는 <strong>Bluefy 앱</strong>에서 이 주소를 여세요.</p>
+      <p class="warnbox" id="frameWarn" hidden>이 컨트롤러가 다른 페이지의 틀(iframe) 안에서 열렸어요. 아이폰 Bluefy에서는 블루투스 검색이 멈출 수 있으니, 이 페이지 주소를 직접 여세요.</p>
+    </header>
+
+    <main class="remote">
+      <section class="screen" aria-label="송신 표시">
+        <div class="screen-top">
+          <div class="matrix" id="matrix" aria-hidden="true"></div>
+          <div class="readout">
+            <div class="readout-label">보낸 명령</div>
+            <div id="sent" class="line" aria-live="polite">–</div>
+          </div>
+        </div>
+        <div class="status-row">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div id="status">마이크로비트를 연결하세요</div>
+        </div>
+      </section>
+
+      <div class="link-switch" role="group" aria-label="블루투스 연결">
+        <button id="connectButton">기기 연결</button>
+        <button id="disconnectButton" disabled>연결 해제</button>
+      </div>
+
+      <div class="pads">
+        <div class="pad dir" role="group" aria-label="방향">
+          <button data-cmd="w" class="k-w" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2 18.6 16H5.4Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
+            <span class="kc">W</span>
+          </button>
+          <button data-cmd="a" class="k-a" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2 18.6 16H5.4Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
+            <span class="kc">A</span>
+          </button>
+          <button data-cmd="x" class="k-x stop" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.2" fill="currentColor"/></svg>
+            <span class="kc">X</span>
+          </button>
+          <button data-cmd="d" class="k-d" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2 18.6 16H5.4Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
+            <span class="kc">D</span>
+          </button>
+          <button data-cmd="s" class="k-s" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2 18.6 16H5.4Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
+            <span class="kc">S</span>
+          </button>
+        </div>
+
+        <div class="pad num" role="group" aria-label="숫자">
+          <button data-cmd="1" disabled>1</button>
+          <button data-cmd="2" disabled>2</button>
+          <button data-cmd="3" disabled>3</button>
+          <button data-cmd="4" disabled>4</button>
+          <button data-cmd="5" disabled>5</button>
+          <button data-cmd="6" disabled>6</button>
+          <button data-cmd="7" disabled>7</button>
+          <button data-cmd="8" disabled>8</button>
+          <button data-cmd="9" disabled>9</button>
+        </div>
+      </div>
+
+      <p class="kbd-hint">
+        키보드로도 보낼 수 있어요
+        <span class="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>X</kbd> <kbd>1</kbd>~<kbd>9</kbd></span>
+      </p>
+    </main>
+
+    <aside class="codes" aria-labelledby="codes-title">
+      <h2 id="codes-title">마이크로비트 코드</h2>
+      <p class="codes-note">MakeCode에서 열어 마이크로비트에 내려받은 뒤 연결하세요. 휴대폰·태블릿으로 연결하려면 MakeCode 프로젝트 설정에서 <b>No Pairing Required</b>를 켜고 내려받으세요.</p>
+      <ul class="code-list">
+        <li>
+          <a class="code-link" href="https://makecode.microbit.org/S55167-31605-41756-30986" target="_blank" rel="noopener">
+            <span class="code-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="6" cy="6" r="1.9"/><circle cx="12" cy="6" r="1.9"/><circle cx="18" cy="6" r="1.9"/>
+                <circle cx="6" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18" cy="12" r="1.9"/>
+                <circle cx="6" cy="18" r="1.9"/><circle cx="12" cy="18" r="1.9"/><circle cx="18" cy="18" r="1.9"/>
+              </svg>
+            </span>
+            <span class="code-text"><b>기본</b><small>받은 키를 LED에 표시</small></span>
+            <span class="code-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
+          </a>
+        </li>
+        <li>
+          <a class="code-link" href="https://makecode.microbit.org/S64052-25731-44349-60916" target="_blank" rel="noopener">
+            <span class="code-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 15.5v-3.2l2.9-3.4h7.2l3.4 3.4h2.6a1 1 0 0 1 1 1v2.2"/>
+                <path d="M9.6 15.5h4.8"/>
+                <circle cx="7.4" cy="15.8" r="2.1"/><circle cx="16.6" cy="15.8" r="2.1"/>
+              </svg>
+            </span>
+            <span class="code-text"><b>RC카</b><small>우쿵 보드로 바퀴와 서보 움직이기</small></span>
+            <span class="code-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
+          </a>
+        </li>
+        <li>
+          <a class="code-link" href="https://makecode.microbit.org/S60588-55684-01327-15638" target="_blank" rel="noopener">
+            <span class="code-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <ellipse cx="12" cy="15.6" rx="4.6" ry="3.7"/>
+                <ellipse cx="5.9" cy="10.4" rx="1.9" ry="2.3"/>
+                <ellipse cx="9.6" cy="6.6" rx="1.9" ry="2.3"/>
+                <ellipse cx="14.4" cy="6.6" rx="1.9" ry="2.3"/>
+                <ellipse cx="18.1" cy="10.4" rx="1.9" ry="2.3"/>
+              </svg>
+            </span>
+            <span class="code-text"><b>로봇개</b><small>8관절 다리로 걷기</small></span>
+            <span class="code-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
+          </a>
+        </li>
+      </ul>
+    </aside>
+  </div>
+
+  <footer>
+    <strong>버전 13</strong> (송신 전용) | 업데이트: 2026. 11. 07<br>
+    개발: 상암고 교사 성원경 &amp; Claude Fable 5<br>
+    단독 페이지 사본 (iframe 없이 열기용)
+  </footer>
+
+  <script>
+    const UART_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    const UART_RX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 브라우저 → 마이크로비트 (쓰기)
+
+    // ── 안정성 튜닝 값 (원본 그대로) ──
+    const SEND_INTERVAL_MS = 80;
+    const MAX_QUEUE        = 1;
+    const MAX_TX_ERRORS    = 4;
+    const CONNECT_TRIES    = 3;
+    const SETTLE_MS        = 300;
+    const RECONNECT_TRIES  = 3;
+    const RECONNECT_DELAY  = 2000;
+    const PICKER_HINT_MS   = 10000; // [추가] 기기 선택 창이 이 시간 넘게 안 닫히면 안내
+
+    let device = null, txChar = null;
+    let useAckedWrite = true;
+    let isConnected = false;
+    let linkId = 0;
+    let pumpLink = -1;
+    let sendQueue = [];
+    let txErrorCount = 0;
+
+    let wantConnected = false;
+    let reconnectLeft = 0;
+    let reconnectTimer = null;
+    let reconnecting = false;
+
+    let wakeLock = null;
+    let wakePending = false;
+
+    const statusEl   = document.getElementById('status');
+    const sentEl     = document.getElementById('sent');
+    const btnConnect = document.getElementById('connectButton');
+    const btnDisc    = document.getElementById('disconnectButton');
+    const pads       = document.querySelectorAll('.pad button[data-cmd]');
+
+    const encoder = new TextEncoder();
+    const delay = ms => new Promise(r => setTimeout(r, ms));
+
+    // [추가] 틀(iframe) 안에서 열렸는지 확인
+    let inFrame = false;
+    try { inFrame = window.self !== window.top; } catch (_) { inFrame = true; }
+    if (inFrame) document.getElementById('frameWarn').hidden = false;
+
+    const matrixEl = document.getElementById('matrix');
+    const cells = [];
+    for (let i = 0; i < 25; i++){
+      const s = document.createElement('span');
+      matrixEl.appendChild(s);
+      cells.push(s);
+    }
+    const GLYPHS = {
+      'heart': [0b01010,0b11111,0b11111,0b01110,0b00100],
+      'no':    [0b10001,0b01010,0b00100,0b01010,0b10001],
+      'w': [0b10001,0b10001,0b10101,0b10101,0b01010],
+      'a': [0b01110,0b10001,0b11111,0b10001,0b10001],
+      's': [0b01111,0b10000,0b01110,0b00001,0b11110],
+      'd': [0b11110,0b10001,0b10001,0b10001,0b11110],
+      'x': [0b10001,0b01010,0b00100,0b01010,0b10001],
+      '1': [0b00100,0b01100,0b00100,0b00100,0b01110],
+      '2': [0b01110,0b10001,0b00110,0b01000,0b11111],
+      '3': [0b11110,0b00001,0b00110,0b00001,0b11110],
+      '4': [0b00010,0b00110,0b01010,0b11111,0b00010],
+      '5': [0b11111,0b10000,0b11110,0b00001,0b11110],
+      '6': [0b01110,0b10000,0b11110,0b10001,0b01110],
+      '7': [0b11111,0b00001,0b00010,0b00100,0b00100],
+      '8': [0b01110,0b10001,0b01110,0b10001,0b01110],
+      '9': [0b01110,0b10001,0b01111,0b00001,0b01110]
+    };
+    function renderMatrix(key){
+      const g = GLYPHS[key];
+      for (let r = 0; r < 5; r++){
+        for (let c = 0; c < 5; c++){
+          const on = g ? ((g[r] >> (4 - c)) & 1) : 0;
+          cells[r * 5 + c].classList.toggle('on', !!on);
+        }
+      }
+    }
+    renderMatrix(null);
+
+    function logStatus(msg){ statusEl.textContent = msg; }
+    function logSent(cmd){
+      sentEl.textContent = cmd.toUpperCase();
+      sentEl.classList.remove('sent-active');
+      void sentEl.offsetWidth;
+      sentEl.classList.add('sent-active');
+      renderMatrix(cmd);
+    }
+
+    function setUi(state){
+      const on = (state === 'connected');
+      document.body.dataset.link = state;
+      document.body.classList.toggle('is-connected', on);
+      btnConnect.disabled = on;
+      btnDisc.disabled = (state === 'idle');
+      pads.forEach(b => b.disabled = !on);
+    }
+
+    async function keepScreenOn(on){
+      if (!('wakeLock' in navigator)) return;
+      try {
+        if (on){
+          if (wakeLock || wakePending) return;
+          wakePending = true;
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; });
+        } else if (wakeLock){
+          const w = wakeLock;
+          wakeLock = null;
+          await w.release();
+        }
+      } catch (_) {
+      } finally {
+        wakePending = false;
+      }
+    }
+
+    function enqueue(cmd){
+      if (!isConnected || !txChar) return;
+      if (cmd === 'x') sendQueue = [];
+      while (sendQueue.length >= MAX_QUEUE) sendQueue.shift();
+      sendQueue.push(cmd);
+      pump();
+    }
+
+    function writeCmd(ch, data){
+      if (!useAckedWrite) return ch.writeValueWithoutResponse(data);
+      return ch.writeValueWithResponse ? ch.writeValueWithResponse(data) : ch.writeValue(data);
+    }
+
+    async function pump(){
+      const myLink = linkId;
+      if (pumpLink === myLink) return;
+      pumpLink = myLink;
+      try {
+        while (sendQueue.length > 0 && isConnected && txChar && linkId === myLink){
+          const next = sendQueue.shift();
+          try {
+            await writeCmd(txChar, encoder.encode(next + '\n'));
+            if (linkId !== myLink) break;
+            txErrorCount = 0;
+            logSent(next);
+            if (SEND_INTERVAL_MS > 0) await delay(SEND_INTERVAL_MS);
+          } catch (e) {
+            if (linkId !== myLink || !isConnected || (device && !device.gatt.connected)) break;
+            txErrorCount++;
+            logStatus(`⚠️ 전송 오류 (${txErrorCount}/${MAX_TX_ERRORS}): ${e.message}`);
+            if (sendQueue.length === 0) sendQueue.push(next);
+            if (txErrorCount >= MAX_TX_ERRORS){
+              sendQueue = [];
+              try { if (device && device.gatt.connected) device.gatt.disconnect(); } catch (_) {}
+              break;
+            }
+            await delay(300);
+          }
+        }
+      } finally {
+        if (pumpLink === myLink) pumpLink = -1;
+      }
+    }
+
+    async function setupServices(server){
+      logStatus('연결 설정 중...');
+      await delay(SETTLE_MS);
+      const svc = await server.getPrimaryService(UART_SERVICE_UUID);
+      let ch = null;
+      try {
+        ch = await svc.getCharacteristic(UART_RX_CHAR_UUID);
+      } catch (_) {
+        const chars = await svc.getCharacteristics();
+        ch = chars.find(c => c.properties.write || c.properties.writeWithoutResponse) || null;
+      }
+      if (!ch) throw new Error('UART 쓰기 특성을 찾을 수 없습니다.');
+      if (!server.connected) throw new Error('설정 중에 연결이 끊어졌습니다.');
+      txChar = ch;
+      useAckedWrite = (ch.properties.write === true);
+      linkId++;
+      isConnected = true;
+      sendQueue = [];
+      txErrorCount = 0;
+      setUi('connected');
+      renderMatrix('heart');
+      keepScreenOn(true);
+    }
+
+    async function connectWithRetry(dev, tries){
+      let lastErr = null;
+      for (let i = 1; i <= tries; i++){
+        try {
+          const server = await dev.gatt.connect();
+          await setupServices(server);
+          return;
+        } catch (e) {
+          lastErr = e;
+          if (dev !== device || !wantConnected) throw e;
+          try { if (dev.gatt.connected) dev.gatt.disconnect(); } catch (_) {}
+          if (i < tries){
+            logStatus(`연결 재시도 중... (${i + 1}/${tries})`);
+            await delay(400 * i);
+          }
+        }
+      }
+      throw lastErr;
+    }
+
+    function markDisconnected(){
+      isConnected = false;
+      txChar = null;
+      sendQueue = [];
+      linkId++;
+    }
+
+    function handleDisconnect(){
+      if (!isConnected) return;
+      markDisconnected();
+      renderMatrix('no');
+      if (wantConnected){
+        reconnectLeft = RECONNECT_TRIES;
+        scheduleReconnect(RECONNECT_DELAY);
+      } else {
+        setUi('idle');
+        keepScreenOn(false);
+        logStatus('연결 해제됨');
+      }
+    }
+
+    function scheduleReconnect(ms){
+      clearTimeout(reconnectTimer);
+      const attempt = RECONNECT_TRIES - reconnectLeft + 1;
+      logStatus(`연결 끊김 — 자동 재연결 시도 (${attempt}/${RECONNECT_TRIES})...`);
+      setUi('reconnecting');
+      reconnectTimer = setTimeout(tryReconnect, ms);
+    }
+
+    function cancelReconnect(){
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+      reconnectLeft = 0;
+    }
+
+    async function tryReconnect(){
+      reconnectTimer = null;
+      const dev = device;
+      if (!wantConnected || !dev || isConnected || reconnecting) return;
+      reconnecting = true;
+      reconnectLeft--;
+      try {
+        const server = await dev.gatt.connect();
+        await setupServices(server);
+        logStatus('재연결 완료됨');
+      } catch (e) {
+        try { if (dev.gatt.connected) dev.gatt.disconnect(); } catch (_) {}
+        if (dev === device && wantConnected && !isConnected){
+          if (reconnectLeft > 0){
+            scheduleReconnect(RECONNECT_DELAY);
+          } else {
+            setUi('idle');
+            keepScreenOn(false);
+            logStatus('재연결 실패. [기기 연결]을 눌러 다시 연결하세요.');
+          }
+        }
+      } finally {
+        reconnecting = false;
+      }
+    }
+
+    btnConnect.addEventListener('click', async () => {
+      if (!navigator.bluetooth){
+        logStatus('이 브라우저는 웹 블루투스를 지원하지 않아요. 안드로이드·PC는 크롬, 아이폰·아이패드는 Bluefy 앱으로 접속하세요.');
+        return;
+      }
+      cancelReconnect();
+      wantConnected = true;
+      btnConnect.disabled = true;
+      btnDisc.disabled = true;
+
+      const old = device;
+      device = null;
+      if (old){
+        old.removeEventListener('gattserverdisconnected', handleDisconnect);
+        if (isConnected) markDisconnected();
+        if (old.gatt.connected){
+          try { old.gatt.disconnect(); } catch (_) {}
+          await delay(300);
+        }
+      }
+
+      let pickerTimer = null;
+      try {
+        logStatus('마이크로비트 검색 중...');
+        btnDisc.disabled = false; // [추가] 검색이 멈추면 [연결 해제]로 취소할 수 있게
+        pickerTimer = setTimeout(() => {
+          if (!device) logStatus('기기 선택 창이 안 보이거나 목록이 비어 있나요? ① 마이크로비트에 블루투스 코드가 올라가 있는지 ② 다른 기기와 연결 중이 아닌지 ③ 아이폰 설정 → 블루투스에서 BBC micro:bit를 "이 기기 지우기" 했는지 확인하세요.');
+        }, PICKER_HINT_MS);
+        const dev = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: 'BBC micro:bit' }],
+          optionalServices: [UART_SERVICE_UUID]
+        });
+        clearTimeout(pickerTimer);
+        device = dev;
+        dev.addEventListener('gattserverdisconnected', handleDisconnect);
+        await connectWithRetry(dev, CONNECT_TRIES);
+        logStatus('연결 완료됨');
+      } catch (e) {
+        clearTimeout(pickerTimer);
+        if (!isConnected){
+          wantConnected = false;
+          setUi('idle');
+          logStatus(e && e.name === 'NotFoundError'
+            ? '기기 선택이 취소되었어요.'
+            : '연결 실패: ' + (e && e.message ? e.message : e) + ' — 마이크로비트 코드의 프로젝트 설정에서 No Pairing Required를 켰는지 확인하세요.');
+        }
+      }
+    });
+
+    btnDisc.addEventListener('click', () => {
+      wantConnected = false;
+      cancelReconnect();
+      if (isConnected) markDisconnected();
+      try { if (device && device.gatt.connected) device.gatt.disconnect(); } catch (_) {}
+      setUi('idle');
+      keepScreenOn(false);
+      renderMatrix('no');
+      logStatus('연결 해제됨');
+    });
+
+    pads.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!isConnected) return;
+        enqueue(btn.dataset.cmd);
+      });
+    });
+
+    document.addEventListener('keydown', e => {
+      if (!isConnected || e.repeat) return;
+      const key = e.key.toLowerCase();
+      const allowed = ['w','a','s','d','x','1','2','3','4','5','6','7','8','9'];
+      if (allowed.includes(key)){
+        const btn = document.querySelector(`button[data-cmd="${key}"]`);
+        if (btn && !btn.disabled){
+          btn.classList.add('active');
+          setTimeout(() => btn.classList.remove('active'), 150);
+          enqueue(key);
+        }
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (isConnected){
+        keepScreenOn(true);
+      } else if (wantConnected && device && !reconnectTimer && !reconnecting){
+        reconnectLeft = RECONNECT_TRIES;
+        scheduleReconnect(300);
+      }
+    });
+
+    if (!navigator.bluetooth){
+      logStatus('이 브라우저는 웹 블루투스를 지원하지 않아요. 안드로이드·PC는 크롬, 아이폰·아이패드는 Bluefy 앱으로 접속하세요.');
+    }
+  </script>
+</body>
+</html>
