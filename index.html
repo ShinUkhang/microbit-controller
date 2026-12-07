@@ -221,7 +221,7 @@
       <div class="tune" id="tune" hidden aria-live="polite">
         <div>속도<b id="tSpd">–</b></div>
         <div>꺾임<b id="tAng">–<small>°</small></b></div>
-        <div>조향 세기<b id="tDiff">–</b></div>
+        <div>가운데 보정<b id="tDiff">–<small>°</small></b></div>
       </div>
       <div class="edge" aria-hidden="true"><i><b>0</b></i><i></i><i><b>1</b></i><i></i><i><b>2</b></i><i></i><i><b>3V</b></i><i></i><i><b>GND</b></i></div>
     </section>
@@ -278,7 +278,7 @@
     /* ── 키 설명: 교안 코드 기준 ── */
     const CAPS = {
       rc:   {w:'전진', a:'좌회전', d:'우회전', s:'후진', x:'정지', 1:'서보 +20°', 2:'서보 −20°', 3:'라인 따라가기', 4:'초음파 정지 켜기·끄기'},
-      husky:{w:'출발', x:'정지', 1:'속도 +5', 2:'속도 −5', 4:'꺾임 +2°', 5:'꺾임 −2°', 7:'조향 세기 +1', 8:'조향 세기 −1'},
+      husky:{w:'출발', x:'정지', 1:'속도 +5', 2:'속도 −5', 4:'꺾임 +2°', 5:'꺾임 −2°', 7:'가운데 보정 +2°', 8:'가운데 보정 −2°'},
       dog:  {w:'전진', a:'좌회전', d:'우회전', s:'후진', x:'기본 자세', 1:'빠르게', 2:'느리게', 3:'장애물 넘기', 4:'보폭 넓게', 5:'보폭 좁게', 6:'낮은 걸음'},
       basic:{w:'W', a:'A', d:'D', s:'S', x:'정지'}
     };
@@ -494,7 +494,7 @@
       throw lastErr;
     }
 
-    /* ── [추가] 마이크로비트가 보내는 줄 받기: "D:12" = 거리 12cm, "S:1"/"S:0" = 자동 정지 켜짐/꺼짐, "V:17,15,6" = 허스키렌즈 속도·꺾임·조향 세기 ── */
+    /* ── [추가] 마이크로비트가 보내는 줄 받기: "D:12" = 거리 12cm, "S:1"/"S:0" = 자동 정지 켜짐/꺼짐, "V:17,20,0" = 허스키렌즈 속도·꺾임·서보 가운데 보정 ── */
     let rxChar = null, rxBuf = '';
     const decoder = new TextDecoder();
     const sonarEl = document.getElementById('sonar'), sonarCm = document.getElementById('sonarCm'), sonarBar = document.getElementById('sonarBar'), sonarAuto = document.getElementById('sonarAuto');
@@ -520,7 +520,7 @@
       const t = line.match(/^V:(-?\d+),(-?\d+),(-?\d+)/i);
       if (t){
         tuneEl.hidden = false;
-        setTune('tSpd', t[1], ''); setTune('tAng', t[2], '°'); setTune('tDiff', t[3], '');
+        setTune('tSpd', t[1], ''); setTune('tAng', t[2], '°'); setTune('tDiff', t[3], '°');
         return;
       }
       const m = line.match(/^([DS]):(-?\d+)/i); if (!m) return;
