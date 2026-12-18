@@ -163,6 +163,24 @@
     .warnbox{margin:0;padding:12px 14px;border-radius:14px;background:var(--plate);color:#FFE36B;font-size:13.5px;line-height:1.5}
     footer{text-align:center;font-size:12px;line-height:1.7;color:#5B4A00;padding:4px 0 0}
 
+    /* ── 크레인(집게) 모드: 누르고 있는 동안만 움직임 ── */
+    .crane{display:none;gap:14px}
+    body.crane-mode .crane{display:grid}
+    body.crane-mode .dpad, body.crane-mode .nums{display:none}
+    .crane .grp{background:var(--body-lo);border-radius:22px;padding:10px 12px 12px;box-shadow:inset 0 3px 6px rgba(0,0,0,.2),0 1px 0 var(--body-hi)}
+    .crane .grp h3{margin:0 0 8px 4px;font:800 14px/1.2 var(--font);color:#5B4A00}
+    .crane .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .crane .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .crane .key{height:84px}
+    .crane .arm .row{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+    .crane .arm .key{height:66px}
+    .crane .rot .key{height:142px}
+    .crane .grip .row{grid-template-columns:1fr 92px 1fr;align-items:center}
+    .crane .k-stop{height:84px;border-radius:50%;color:#fff;background:radial-gradient(circle at 50% 30%,#F0503F,var(--red) 60%,#A81A12);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 5px 0 #7E130C}
+    .crane .k-stop small{color:rgba(255,255,255,.9)}
+    .crane .key.holding{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 var(--brick-lo);filter:brightness(1.08)}
+    .crane .key svg{width:30px;height:30px}
+    .crane .note{margin:0;text-align:center;font-size:13px;color:#5B4A00}
     /* ── 가로로 들면: 게임기처럼 양손 배치 ── */
     @media (orientation:landscape) and (min-width:640px) and (max-height:620px){
       .wrap{max-width:none;grid-template-columns:auto minmax(250px,330px) auto;grid-template-areas:"dpad screen nums" "dpad link nums";
@@ -175,6 +193,10 @@
       .link{grid-area:link}
       .nums{grid-area:nums;width:228px;gap:12px 8px}
       .nums .key{height:56px}
+      body.crane-mode .wrap{grid-template-columns:minmax(250px,330px) minmax(320px,420px);grid-template-areas:"screen crane" "link crane"}
+      .crane{grid-area:crane}
+      .crane .key{height:64px}.crane .arm .key{height:52px}.crane .rot .key{height:114px}.crane .k-stop{height:64px}
+      .crane .note{display:none}
       .mb{padding-top:34px}.mb::before,.mb::after{top:10px}.dot{top:9px}
       .matrix{grid-template-columns:repeat(5,16px);grid-template-rows:repeat(5,16px);gap:10px}
       .hw{width:30px;height:30px}
@@ -197,6 +219,7 @@
         <button data-robot="rc" aria-pressed="true">RC카</button>
         <button data-robot="dog" aria-pressed="false">로봇개</button>
         <button data-robot="husky" aria-pressed="false">허스키</button>
+        <button data-robot="crane" aria-pressed="false">크레인</button>
         <button data-robot="basic" aria-pressed="false">기본</button>
       </div>
     </header>
@@ -251,6 +274,24 @@
         <button data-cmd="8" class="key" disabled><b>8</b><small data-cap="8"></small></button>
         <button data-cmd="9" class="key" disabled><b>9</b><small data-cap="9"></small></button>
       </div>
+      <div class="crane" role="group" aria-label="집게 크레인 조종 (누르고 있는 동안 움직여요)">
+        <div class="two">
+          <div class="grp rot"><h3>축 회전</h3><div class="row">
+            <button class="key" data-hold="a" disabled aria-label="왼쪽으로 회전"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14a7 7 0 0 0-12.5-4.3M6 5v5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><small>왼쪽</small></button>
+            <button class="key" data-hold="d" disabled aria-label="오른쪽으로 회전"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a7 7 0 0 1 12.5-4.3M18 5v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><small>오른쪽</small></button>
+          </div></div>
+          <div class="grp arm"><h3>팔</h3><div class="row">
+            <button class="key" data-hold="w" disabled aria-label="팔 올리기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5 19 16.5H5Z" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><small>올리기</small></button>
+            <button class="key" data-hold="s" disabled aria-label="팔 내리기"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(180deg)"><path d="M12 5.5 19 16.5H5Z" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><small>내리기</small></button>
+          </div></div>
+        </div>
+        <div class="grp grip"><h3>집게</h3><div class="row">
+          <button class="key" data-hold="1" disabled aria-label="집게 잡기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v6a7 7 0 0 0 6 7M19 4v6a7 7 0 0 1-6 7M9 10l3 2 3-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><small>잡기</small></button>
+          <button class="key k-stop" data-hold="x" disabled aria-label="모두 정지"><b>X</b><small>정지</small></button>
+          <button class="key" data-hold="2" disabled aria-label="집게 놓기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4l3 7a6 6 0 0 0 5 5M21 4l-3 7a6 6 0 0 1-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><small>놓기</small></button>
+        </div></div>
+        <p class="note">누르고 있는 동안만 움직이고, 손을 떼면 멈춰요</p>
+      </div>
       <p class="hint">키보드: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>X</kbd> <kbd>1</kbd>~<kbd>9</kbd></p>
     </div>
 
@@ -280,11 +321,14 @@
       rc:   {w:'전진', a:'좌회전', d:'우회전', s:'후진', x:'정지', 1:'서보 +20°', 2:'서보 −20°', 3:'라인 따라가기', 4:'초음파 정지 켜기·끄기'},
       husky:{w:'출발', x:'정지', 1:'속도 +2', 2:'속도 −2', 3:'색 신호 켜기·끄기', 4:'꺾임 +2°', 5:'꺾임 −2°', 7:'가운데 보정 +2°', 8:'가운데 보정 −2°'},
       dog:  {w:'전진', a:'좌회전', d:'우회전', s:'후진', x:'기본 자세', 1:'빠르게', 2:'느리게', 3:'장애물 넘기', 4:'보폭 넓게', 5:'보폭 좁게', 6:'낮은 걸음'},
+      crane:{},
       basic:{w:'W', a:'A', d:'D', s:'S', x:'정지'}
     };
     let robot = 'rc';
     try { robot = localStorage.getItem('mb-robot') || 'rc'; } catch (_) {}
     function applyCaps(){
+      if (!CAPS[robot]) robot = 'rc';
+      document.body.classList.toggle('crane-mode', robot === 'crane');
       document.querySelectorAll('.robot button').forEach(b => b.setAttribute('aria-pressed', b.dataset.robot === robot));
       document.querySelectorAll('[data-cap]').forEach(el => {
         const k = el.dataset.cap, t = CAPS[robot][k];
@@ -320,7 +364,7 @@
     const dotEl      = document.getElementById('dot');
     const btnConnect = document.getElementById('connectButton');
     const btnDisc    = document.getElementById('disconnectButton');
-    const pads       = document.querySelectorAll('button[data-cmd]');
+    const pads       = document.querySelectorAll('button[data-cmd], button[data-hold]');
 
     const encoder = new TextEncoder();
     const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -675,8 +719,42 @@
       });
     });
 
+    /* ── 크레인: 누르는 동안 명령, 떼면 x(정지) ── */
+    let holding = null;
+    function holdStart(btn){
+      if (!isConnected || btn.disabled) return;
+      const c = btn.dataset.hold;
+      if (holding && holding !== btn) holding.classList.remove('holding');
+      holding = btn; btn.classList.add('holding'); buzz();
+      enqueue(c);
+    }
+    function holdEnd(){
+      if (!holding) return;
+      holding.classList.remove('holding'); holding = null;
+      if (isConnected) enqueue('x');
+    }
+    document.querySelectorAll('button[data-hold]').forEach(btn => {
+      btn.addEventListener('pointerdown', e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (_) {} holdStart(btn); });
+      ['pointerup','pointercancel','lostpointercapture'].forEach(t => btn.addEventListener(t, holdEnd));
+      btn.addEventListener('contextmenu', e => e.preventDefault());
+      btn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat){ e.preventDefault(); holdStart(btn); } });
+      btn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') holdEnd(); });
+    });
+    window.addEventListener('blur', holdEnd);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') holdEnd(); });
+    document.addEventListener('keyup', e => {
+      if (robot !== 'crane') return;
+      const b = document.querySelector(`button[data-hold="${e.key.toLowerCase()}"]`);
+      if (b && b === holding) holdEnd();
+    });
+
     document.addEventListener('keydown', e => {
       if (!isConnected || e.repeat) return;
+      if (robot === 'crane'){
+        const b = document.querySelector(`button[data-hold="${e.key.toLowerCase()}"]`);
+        if (b && !e.target.closest('input,textarea')){ e.preventDefault(); holdStart(b); }
+        return;
+      }
       const key = e.key.toLowerCase();
       const allowed = ['w','a','s','d','x','1','2','3','4','5','6','7','8','9'];
       if (allowed.includes(key)){
