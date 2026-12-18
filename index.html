@@ -274,7 +274,7 @@
         <button data-cmd="8" class="key" disabled><b>8</b><small data-cap="8"></small></button>
         <button data-cmd="9" class="key" disabled><b>9</b><small data-cap="9"></small></button>
       </div>
-      <div class="crane" role="group" aria-label="집게 크레인 조종 (누르고 있는 동안 움직여요)">
+      <div class="crane" role="group" aria-label="집게 크레인 조종 (한 번 누르면 1초 움직여요)">
         <div class="two">
           <div class="grp rot"><h3>축 회전</h3><div class="row">
             <button class="key" data-hold="a" disabled aria-label="왼쪽으로 회전"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14a7 7 0 0 0-12.5-4.3M6 5v5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><small>왼쪽</small></button>
@@ -290,7 +290,7 @@
           <button class="key k-stop" data-hold="x" disabled aria-label="모두 정지"><b>X</b><small>정지</small></button>
           <button class="key" data-hold="2" disabled aria-label="집게 놓기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4l3 7a6 6 0 0 0 5 5M21 4l-3 7a6 6 0 0 1-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><small>놓기</small></button>
         </div></div>
-        <p class="note">누르고 있는 동안만 움직이고, 손을 떼면 멈춰요</p>
+        <p class="note">한 번 누를 때마다 1초씩 움직이고 멈춰요</p>
       </div>
       <p class="hint">키보드: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>X</kbd> <kbd>1</kbd>~<kbd>9</kbd></p>
     </div>
@@ -719,7 +719,7 @@
       });
     });
 
-    /* ── 크레인: 누르는 동안 명령, 떼면 x(정지) ── */
+    /* ── 크레인: 누를 때 한 번 보냄, 마이크로비트가 1초 움직이고 멈춤 ── */
     let holding = null;
     function holdStart(btn){
       if (!isConnected || btn.disabled) return;
@@ -730,8 +730,7 @@
     }
     function holdEnd(){
       if (!holding) return;
-      holding.classList.remove('holding'); holding = null;
-      if (isConnected) enqueue('x');
+      holding.classList.remove('holding'); holding = null;   // 한 번 누르면 한 번만 보냄 (마이크로비트가 1초 움직이고 멈춤)
     }
     document.querySelectorAll('button[data-hold]').forEach(btn => {
       btn.addEventListener('pointerdown', e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (_) {} holdStart(btn); });
